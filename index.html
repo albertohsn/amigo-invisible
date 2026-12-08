@@ -97,7 +97,7 @@ input:focus,button:focus-visible{outline:3px solid var(--gold);outline-offset:2p
     <div><label for="budget">Presupuesto máximo</label><input id="budget" value="10 €"></div>
    </div>
    <label for="link">Enlace de esta página (opcional, para el mensaje)</label>
-   <input id="link" placeholder="https://claude.ai/…" inputmode="url">
+   <input id="link" placeholder="https://albertohsn.github.io/amigo-invisible/" inputmode="url">
    <p class="err" id="err"></p>
    <div class="actions"><button class="btn" id="draw">Sortear</button></div>
   </div>
@@ -185,7 +185,7 @@ function renderNames(){
 $('names').addEventListener('input',e=>{if(e.target.dataset.i)names[+e.target.dataset.i]=e.target.value});
 $('names').addEventListener('click',e=>{const x=e.target.dataset.x;if(x!==undefined){names.splice(+x,1);renderNames()}});
 $('add').onclick=()=>{names.push('');renderNames();$('names').querySelector(`[data-i="${names.length-1}"]`).focus()};
-$('link').value=store.get('ai-link')||'';
+$('link').value=store.get('ai-link')||'https://albertohsn.github.io/amigo-invisible/';
 $('link').oninput=()=>store.set('ai-link',$('link').value.trim());
 renderNames();
 
