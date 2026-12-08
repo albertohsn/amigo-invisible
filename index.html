@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Amigo invisible</title>
-<meta name="claude:search" content="Sorteo de amigo invisible (Secret Santa) para un grupo pequeño. Se escriben los nombres, se sortea y cada persona descubre a quién le regala, en el mismo móvil o con un código secreto que se envía a quien no está presente. Estilo de sobre cerrado y etiqueta de regalo en rojo y dorado.">
+<meta name="claude:search" content="Sorteo de amigo invisible (Secret Santa) para un grupo pequeño. Se escriben los nombres, se sortea y cada persona descubre a quién le regala, en el mismo móvil o con un código secreto que se envía a quien no está presente. Una lista muestra a todos quién ha abierto ya su sobre, sin revelar a quién le toca. Estilo de sobre cerrado y etiqueta de regalo en rojo y dorado.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -122,13 +122,13 @@ input:focus,button:focus-visible{outline:3px solid var(--gold);outline-offset:2p
   <div id="mine" hidden></div>
  </section>
 
- <section class="card status" id="status" hidden>
+ <section class="card status" id="status">
   <h2>¿Quién ha abierto su sobre?</h2>
   <p class="hint" id="stHint">Conectando…</p>
   <ul class="st" id="stList"></ul>
  </section>
 
- <p class="foot">Quién le regala a quién solo va dentro del código de cada persona; esta página no guarda nada.</p>
+ <p class="foot">Quién le regala a quién solo va dentro del código de cada persona. La lista de sobres abiertos (nombres y hora) se guarda en el servicio gratuito keyvalue.immanuel.co.</p>
 </div>
 
 <div class="overlay" id="ov" role="dialog" aria-modal="true">
@@ -170,12 +170,11 @@ function tab(which){
  $('v-org').hidden=which!=='org';$('v-ver').hidden=which!=='ver';
 }
 $('t-org').onclick=()=>tab('org');$('t-ver').onclick=()=>tab('ver');
-// La parte de organizar solo aparece a quien creó la página (o con #organizar en el enlace)
+// La parte de organizar solo aparece con #organizar en el enlace
 let isOrg=false;
 function showOrganizer(){if(isOrg)return;isOrg=true;$('tabs').hidden=false;tab('org')}
 if(location.hash==='#organizar')showOrganizer();
 addEventListener('hashchange',()=>{if(location.hash==='#organizar')showOrganizer()});
-(async()=>{try{const u=window.claude&&window.claude.use?await window.claude.use('user'):null;if(u&&await u.isOwner())showOrganizer()}catch(e){}})();
 
 // --- nombres ---
 let names=['Aida','Atenea','Valeria','Alberto'];
@@ -203,7 +202,7 @@ $('draw').onclick=()=>{
  rules={date:$('date').value.trim(),budget:$('budget').value.trim()};
  drawId=[...crypto.getRandomValues(new Uint8Array(4))].map(b=>A[b&31]).join('');
  pairs=list.map((g,i)=>({g,r:p[i],code:encode(g,p[i],rules.date,rules.budget,drawId),seen:false,copied:false}));
- if(db)db.doc('sorteo/actual').set({id:drawId,names:list,date:rules.date,budget:rules.budget,at:Date.now()}).catch(()=>setHint('No se pudo guardar el sorteo en la lista compartida. Los códigos funcionan igual.'));
+ saveDraw({id:drawId,names:list,date:rules.date,budget:rules.budget});
  $('rulesline').textContent=rulesText(rules.date,rules.budget);
  $('setup').hidden=true;$('result').hidden=false;renderPeople();
 };
@@ -258,42 +257,56 @@ function openCode(){
  $('err2').textContent='';
  $('mine').innerHTML=tagHtml(r[0],r[1],true,r[2],r[3])+`<div class="actions" style="justify-content:center"><button class="btn ghost" id="hide">Ocultar</button></div>`;
  $('mine').hidden=false;
- markOpened(r[0],r[4]).then(ok=>{if(!ok&&r[4]&&db){const n=document.createElement('p');n.className='hint';n.style.textAlign='center';n.textContent='No se pudo marcar tu sobre como abierto: avisa a quien organizó de que ya lo has visto.';$('mine').appendChild(n)}});
+ markOpened(r[0],r[4]).then(ok=>{if(!ok&&r[4]){const n=document.createElement('p');n.className='hint';n.style.textAlign='center';n.textContent='No se pudo marcar tu sobre como abierto: avisa a quien organizó de que ya lo has visto.';$('mine').appendChild(n)}});
  $('hide').onclick=()=>{$('mine').hidden=true;$('code').value=''};
 }
 $('open').onclick=openCode;
 
-// --- lista compartida: quién ha abierto su sobre ---
-let db=null,cur=null,opened=[];
+// --- lista compartida: quién ha abierto su sobre (keyvalue.immanuel.co) ---
+const KV='https://keyvalue.immanuel.co/api/KeyVal/',APP='5tzgd3ku';
+let cur=null,opened=new Map(),busy=false;
 const setHint=t=>{$('stHint').textContent=t};
 const slug=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'x';
+function toB32(str){let bits='',out='';for(const b of new TextEncoder().encode(str))bits+=b.toString(2).padStart(8,'0');while(bits.length%5)bits+='0';for(let i=0;i<bits.length;i+=5)out+=A[parseInt(bits.slice(i,i+5),2)];return out}
+function fromB32(s){let bits='';for(const ch of s){const v=A.indexOf(ch);if(v<0)throw 0;bits+=v.toString(2).padStart(5,'0')}const b=[];for(let i=0;i+8<=bits.length;i+=8)b.push(parseInt(bits.slice(i,i+8),2));return new TextDecoder().decode(new Uint8Array(b))}
+async function kvGet(k){const r=await fetch(`${KV}GetValue/${APP}/${k}`,{cache:'no-store'});if(!r.ok)throw 0;const v=await r.json();return typeof v==='string'?v:''}
+async function kvSet(k,v){const r=await fetch(`${KV}UpdateValue/${APP}/${k}/${v}`,{method:'POST'});if(!r.ok)throw 0}
+const openKey=(draw,name)=>`o-${slug(draw)}-${slug(name)}`;
+async function saveDraw(d){
+ try{await kvSet('sorteo',toB32(JSON.stringify(d)));refresh()}
+ catch(e){setHint('No se pudo guardar el sorteo en la lista compartida. Los códigos funcionan igual.')}
+}
 async function markOpened(name,draw){
- if(!db||!draw)return false;
- try{await db.doc(`opened/${slug(draw)}-${slug(name)}`).set({name:String(name),draw:String(draw),at:Date.now()});return true}catch(e){return false}
+ if(!draw)return false;
+ try{await kvSet(openKey(draw,name),String(Date.now()));refresh();return true}catch(e){return false}
+}
+async function refresh(){
+ if(busy)return;busy=true;
+ try{
+  const v=await kvGet('sorteo');let d=null;
+  if(v){try{d=JSON.parse(fromB32(v))}catch(e){d=null}}
+  cur=d&&Array.isArray(d.names)&&d.id?d:null;
+  if(cur){const vals=await Promise.all(cur.names.map(n=>kvGet(openKey(cur.id,n)).catch(()=>'')));opened=new Map(cur.names.map((n,i)=>[n,+vals[i]||0]))}
+  renderStatus();
+ }catch(e){setHint('No se ha podido cargar la lista ahora mismo. Los códigos funcionan igual.')}
+ busy=false;
 }
 function renderStatus(){
- if(!cur||!Array.isArray(cur.names)){setHint('Aún no se ha hecho el sorteo.');$('stList').innerHTML='';return}
- const map=new Map(opened.filter(o=>o.draw===cur.id).map(o=>[slug(o.name),o]));
- const n=cur.names.filter(x=>map.has(slug(x))).length;
+ if(!cur){setHint('Aún no se ha hecho el sorteo.');$('stList').innerHTML='';return}
+ const n=cur.names.filter(x=>opened.get(x)).length;
  setHint(`${n} de ${cur.names.length} han abierto su sobre.`+(cur.date||cur.budget?` ${rulesText(String(cur.date||''),String(cur.budget||''))}.`:''));
- $('stList').innerHTML=cur.names.map(x=>{const o=map.get(slug(x));
-  const when=o&&o.at?new Date(o.at).toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
-  return `<li class="${o?'is-open':''}"><span class="nm">${esc(x)}</span>${o?`<span class="ok">✓ Abierto${when?' · '+esc(when):''}</span>`:`<span class="no">Sin abrir</span><button class="btn ghost small" data-mark="${esc(x)}">Marcar como abierto</button>`}</li>`}).join('');
+ $('stList').innerHTML=cur.names.map(x=>{const at=opened.get(x);
+  const when=at?new Date(at).toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+  return `<li class="${at?'is-open':''}"><span class="nm">${esc(x)}</span>${at?`<span class="ok">✓ Abierto · ${esc(when)}</span>`:`<span class="no">Sin abrir</span>${isOrg?`<button class="btn ghost small" data-mark="${esc(x)}">Marcar como abierto</button>`:''}`}</li>`}).join('');
 }
 $('stList').addEventListener('click',async e=>{
  const name=e.target.dataset.mark;if(name===undefined||!cur)return;
  e.target.disabled=true;
- if(!await markOpened(name,cur.id)){e.target.disabled=false;alertBox('No se pudo marcar','Solo quien organizó el sorteo puede marcarlo.')}
+ if(!await markOpened(name,cur.id)){e.target.disabled=false;alertBox('No se pudo marcar','Revisa la conexión e inténtalo otra vez.')}
 });
-(async()=>{
- const t=setTimeout(()=>{if(!db)setHint('No se ha podido cargar la lista. Los códigos funcionan igual.')},10000);
- try{db=window.claude&&window.claude.use?await window.claude.use('db'):null}catch(e){db=null}
- clearTimeout(t);
- if(!db){setHint('Inicia sesión en Claude para ver quién ha abierto su sobre. Los códigos funcionan igual.');return}
- setHint('Cargando…');
- db.doc('sorteo/actual').onSnapshot(s=>{cur=s.exists?s.data():null;renderStatus()},()=>setHint('No se ha podido cargar la lista.'));
- db.collection('opened').onSnapshot(q=>{opened=q.docs.map(d=>d.data());renderStatus()},()=>{});
-})();
+setHint('Cargando…');refresh();
+setInterval(()=>{if(!document.hidden)refresh()},20000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 $('code').addEventListener('keydown',e=>{if(e.key==='Enter')openCode()});
 }
 </script>
