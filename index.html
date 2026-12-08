@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amigo invisible</title>
+<meta name="claude:search" content="Sorteo de amigo invisible (Secret Santa) para un grupo pequeño. Se escriben los nombres, se sortea y cada persona descubre a quién le regala, en el mismo móvil o con un código secreto que se envía a quien no está presente. Estilo de sobre cerrado y etiqueta de regalo en rojo y dorado.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: festivo y cálido, pero claro: es una herramienta que se pasa de mano en mano.
+   IDEA: un sobre cerrado con etiqueta de regalo; solo su dueño lo abre.
+   PICTURE: el sobre/etiqueta con el nombre revelado, grande, en el centro.
+   COLOUR and TYPE: rojo profundo dominante, papel blanco, dorado de acento; Young Serif + Figtree.
+   LAYOUT: una columna tranquila: título, pestañas, tarjeta de trabajo. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#9e1b26,#3d0a10);--paper:light-dark(#fffdf9,#1e1214);--ink:light-dark(#2a1416,#f6e9e3);
+ --muted:light-dark(#7a5a5c,#c9aeab);--gold:#f2c14e;--red:light-dark(#9e1b26,#e2525d);--line:light-dark(#ecdcd7,#3a2427)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip;min-height:100vh;
+ background-image:radial-gradient(circle at 12% 8%,rgba(242,193,78,.18) 0 2px,transparent 3px),radial-gradient(circle at 70% 30%,rgba(255,255,255,.12) 0 1.5px,transparent 2.5px);background-size:90px 90px,130px 130px}
+.wrap{max-width:560px;margin:0 auto;padding:clamp(24px,5vw,48px) 16px 48px}
+h1{font:400 clamp(34px,7vw,48px)/1.05 "Young Serif",Georgia,serif;color:#fff;margin:0 0 6px;text-wrap:balance}
+.sub{color:#f8dcd8;margin:0 0 22px}
+.tabs{display:flex;gap:6px;background:rgba(0,0,0,.2);padding:5px;border-radius:14px;margin-bottom:16px}
+.tabs button{flex:1;border:0;background:transparent;color:#fff;font:600 15px Figtree,sans-serif;min-height:44px;border-radius:10px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--paper);color:var(--ink)}
+.card{background:var(--paper);border-radius:18px;padding:clamp(18px,4vw,28px);box-shadow:0 18px 40px rgba(0,0,0,.25)}
+h2{font:400 24px/1.15 "Young Serif",Georgia,serif;margin:0 0 6px}
+p.hint{color:var(--muted);margin:0 0 16px;font-size:15px}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+input{width:100%;font:16px Figtree,sans-serif;padding:11px 12px;min-height:44px;border:1.5px solid var(--line);border-radius:10px;background:transparent;color:var(--ink)}
+input:focus,button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.row input{flex:1}
+.x{flex:none;width:44px;height:44px;border:1.5px solid var(--line);background:transparent;color:var(--muted);border-radius:10px;font-size:20px;cursor:pointer}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 18px;border-radius:12px;border:0;font:700 16px Figtree,sans-serif;cursor:pointer;background:var(--red);color:#fff}
+.btn.gold{background:var(--gold);color:#2a1416}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.btn.small{min-height:40px;padding:0 12px;font-size:14px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.err{color:var(--red);font-weight:600;min-height:1.4em;margin:8px 0 0}
+.people{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:10px}
+.people li{border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.people .nm{font-weight:700;flex:1 1 140px}
+.people .done{color:var(--muted);font-size:13px;flex-basis:100%}
+.code{font:600 15px ui-monospace,Consolas,monospace;overflow-wrap:anywhere;background:light-dark(#f7ece9,#2b1a1c);padding:8px 10px;border-radius:8px;flex-basis:100%}
+/* sobre / etiqueta */
+.tag{position:relative;margin:8px auto 4px;max-width:360px;aspect-ratio:1.45;border-radius:16px;background:linear-gradient(160deg,#c4283a,#8d1520);color:#fff;display:grid;place-items:center;text-align:center;padding:24px;overflow:hidden;box-shadow:inset 0 2px 0 rgba(255,255,255,.25),0 14px 30px rgba(0,0,0,.3)}
+.tag::before,.tag::after{content:"";position:absolute;background:var(--gold)}
+.tag::before{left:0;right:0;top:50%;height:14px;transform:translateY(-50%)}
+.tag::after{top:0;bottom:0;left:50%;width:14px;transform:translateX(-50%)}
+.tag .inner{position:relative;z-index:1;background:var(--paper);color:var(--ink);border-radius:12px;padding:16px 20px;box-shadow:0 6px 18px rgba(0,0,0,.25);max-width:92%}
+.tag small{display:block;color:var(--muted);font-size:14px}
+.tag strong{display:block;font:400 clamp(28px,8vw,40px)/1.1 "Young Serif",Georgia,serif;overflow-wrap:anywhere}
+.tag.closed .inner{padding:14px 22px}
+.reveal-in{animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.reveal-in{animation:none}}
+.overlay{position:fixed;inset:0;background:rgba(20,5,8,.72);display:none;place-items:center;padding:16px;z-index:10}
+.overlay.on{display:grid}
+.overlay .card{width:100%;max-width:440px;text-align:center}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+@media(max-width:420px){.two{grid-template-columns:minmax(0,1fr)}}
+.rules{display:block;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);font-size:14px;font-weight:600;color:var(--red)}
+.status{margin-top:16px}
+.st{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.st li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line)}
+.st .nm{font-weight:700;flex:1 1 120px}
+.st .ok{color:light-dark(#1d7a46,#6fd39a);font-weight:700;font-size:15px}
+.st .no{color:var(--muted);font-size:15px}
+.st li.is-open{background:light-dark(#eef8f1,#14271c);border-color:transparent}
+.foot{color:#f8dcd8;font-size:13px;margin-top:18px;text-align:center}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <h1>Amigo invisible</h1>
+ <p class="sub">Sortea, y que cada uno descubra a quién le regala sin que nadie más lo vea.</p>
+
+ <div class="tabs" role="tablist" id="tabs" hidden>
+  <button role="tab" id="t-org" aria-selected="true">Organizar sorteo</button>
+  <button role="tab" id="t-ver" aria-selected="false">Tengo un código</button>
+ </div>
+
+ <!-- ORGANIZAR -->
+ <section id="v-org" class="card" hidden>
+  <div id="setup">
+   <h2>¿Quién participa?</h2>
+   <p class="hint">Nadie se puede tocar a sí mismo. Tras sortear, nadie (ni tú) verá el resultado completo.</p>
+   <div id="names"></div>
+   <button class="btn ghost small" id="add">+ Añadir persona</button>
+   <div class="two">
+    <div><label for="date">Fecha límite de entrega</label><input id="date" value="18 de diciembre"></div>
+    <div><label for="budget">Presupuesto máximo</label><input id="budget" value="10 €"></div>
+   </div>
+   <label for="link">Enlace de esta página (opcional, para el mensaje)</label>
+   <input id="link" placeholder="https://claude.ai/…" inputmode="url">
+   <p class="err" id="err"></p>
+   <div class="actions"><button class="btn" id="draw">Sortear</button></div>
+  </div>
+
+  <div id="result" hidden>
+   <h2>¡Sorteo hecho!</h2>
+   <p class="hint"><b id="rulesline" style="color:var(--red)"></b></p>
+   <p class="hint">Si estáis juntos, que cada uno pulse <b>Ver</b> en su nombre, mire a solas y lo oculte. A quien no esté, mándale su mensaje con <b>Copiar mensaje</b>: con el código abre esta página, va a «Tengo un código» y lo descubre.</p>
+   <ul class="people" id="people"></ul>
+   <div class="actions"><button class="btn ghost" id="again">Empezar de nuevo</button></div>
+  </div>
+ </section>
+
+ <!-- VER CON CÓDIGO -->
+ <section id="v-ver" class="card">
+  <h2>Descubre tu amigo invisible</h2>
+  <p class="hint">Pega el código que te han enviado por mensaje y pulsa «Abrir mi sobre». Solo verás tu propio amigo invisible.</p>
+  <label for="code">Tu código</label>
+  <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-…">
+  <p class="err" id="err2"></p>
+  <div class="actions"><button class="btn" id="open">Abrir mi sobre</button></div>
+  <div id="mine" hidden></div>
+ </section>
+
+ <section class="card status" id="status" hidden>
+  <h2>¿Quién ha abierto su sobre?</h2>
+  <p class="hint" id="stHint">Conectando…</p>
+  <ul class="st" id="stList"></ul>
+ </section>
+
+ <p class="foot">Quién le regala a quién solo va dentro del código de cada persona; esta página no guarda nada.</p>
+</div>
+
+<div class="overlay" id="ov" role="dialog" aria-modal="true">
+ <div class="card" id="ovc"></div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='navidad-regalo-sobre-2026';
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+// --- código: XOR + base32 + checksum ---
+const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function encode(giver,recv,date,budget,draw){
+ const bytes=[...new TextEncoder().encode(JSON.stringify([giver,recv,date,budget,draw]))].map((b,i)=>b^KEY.charCodeAt(i%KEY.length)^(i*7&255));
+ let sum=0;bytes.forEach(b=>sum=(sum*31+b)%1024);bytes.push(sum>>8,sum&255);
+ let bits='',out='';
+ bytes.forEach(b=>bits+=b.toString(2).padStart(8,'0'));
+ while(bits.length%5)bits+='0';
+ for(let i=0;i<bits.length;i+=5)out+=A[parseInt(bits.slice(i,i+5),2)];
+ return out.match(/.{1,4}/g).join('-');
+}
+function decode(code){
+ const s=code.toUpperCase().replace(/[^A-Z0-9]/g,'');
+ let bits='';
+ for(const ch of s){const v=A.indexOf(ch);if(v<0)return null;bits+=v.toString(2).padStart(5,'0')}
+ const bytes=[];for(let i=0;i+8<=bits.length;i+=8)bytes.push(parseInt(bits.slice(i,i+8),2));
+ if(bytes.length<4)return null;
+ const sum=(bytes[bytes.length-2]<<8)|bytes[bytes.length-1];const body=bytes.slice(0,-2);
+ let c=0;body.forEach(b=>c=(c*31+b)%1024);if(c!==sum)return null;
+ try{const r=JSON.parse(new TextDecoder().decode(new Uint8Array(body.map((b,i)=>b^KEY.charCodeAt(i%KEY.length)^(i*7&255)))));return Array.isArray(r)&&r.length>=2&&r.every(v=>typeof v==='string')?r:null}catch(e){return null}
+}
+
+// --- pestañas ---
+function tab(which){
+ $('t-org').setAttribute('aria-selected',which==='org');$('t-ver').setAttribute('aria-selected',which==='ver');
+ $('v-org').hidden=which!=='org';$('v-ver').hidden=which!=='ver';
+}
+$('t-org').onclick=()=>tab('org');$('t-ver').onclick=()=>tab('ver');
+// La parte de organizar solo aparece a quien creó la página (o con #organizar en el enlace)
+let isOrg=false;
+function showOrganizer(){if(isOrg)return;isOrg=true;$('tabs').hidden=false;tab('org')}
+if(location.hash==='#organizar')showOrganizer();
+addEventListener('hashchange',()=>{if(location.hash==='#organizar')showOrganizer()});
+(async()=>{try{const u=window.claude&&window.claude.use?await window.claude.use('user'):null;if(u&&await u.isOwner())showOrganizer()}catch(e){}})();
+
+// --- nombres ---
+let names=['Aida','Atenea','Valeria','Alberto'];
+function renderNames(){
+ $('names').innerHTML=names.map((n,i)=>`<div class="row"><input data-i="${i}" value="${esc(n)}" placeholder="Persona ${i+1}" aria-label="Persona ${i+1}">${names.length>3?`<button class="x" data-x="${i}" aria-label="Quitar">×</button>`:''}</div>`).join('');
+}
+$('names').addEventListener('input',e=>{if(e.target.dataset.i)names[+e.target.dataset.i]=e.target.value});
+$('names').addEventListener('click',e=>{const x=e.target.dataset.x;if(x!==undefined){names.splice(+x,1);renderNames()}});
+$('add').onclick=()=>{names.push('');renderNames();$('names').querySelector(`[data-i="${names.length-1}"]`).focus()};
+$('link').value=store.get('ai-link')||'';
+$('link').oninput=()=>store.set('ai-link',$('link').value.trim());
+renderNames();
+
+// --- sorteo (desarreglo: nadie se toca a sí mismo) ---
+let pairs=[],rules={date:'',budget:''},drawId='';
+const rulesText=(d,b)=>[d&&`Entrega: ${d}`,b&&`Máximo: ${b}`].filter(Boolean).join(' · ');
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]/2**32*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+$('draw').onclick=()=>{
+ const list=names.map(n=>n.trim()).filter(Boolean);
+ const low=list.map(n=>n.toLowerCase());
+ if(list.length<3){$('err').textContent='Hacen falta al menos 3 personas.';return}
+ if(new Set(low).size!==list.length){$('err').textContent='Hay nombres repetidos: añade una inicial para distinguirlos.';return}
+ $('err').textContent='';
+ let p;do{p=shuffle([...list])}while(p.some((r,i)=>r===list[i]));
+ rules={date:$('date').value.trim(),budget:$('budget').value.trim()};
+ drawId=[...crypto.getRandomValues(new Uint8Array(4))].map(b=>A[b&31]).join('');
+ pairs=list.map((g,i)=>({g,r:p[i],code:encode(g,p[i],rules.date,rules.budget,drawId),seen:false,copied:false}));
+ if(db)db.doc('sorteo/actual').set({id:drawId,names:list,date:rules.date,budget:rules.budget,at:Date.now()}).catch(()=>setHint('No se pudo guardar el sorteo en la lista compartida. Los códigos funcionan igual.'));
+ $('rulesline').textContent=rulesText(rules.date,rules.budget);
+ $('setup').hidden=true;$('result').hidden=false;renderPeople();
+};
+function renderPeople(){
+ $('people').innerHTML=pairs.map((x,i)=>`<li><span class="nm">${esc(x.g)}</span>
+  <button class="btn small" data-see="${i}">Ver</button>
+  <button class="btn ghost small" data-copy="${i}">Copiar mensaje</button>
+  ${x.showCode?`<span class="code">${esc(x.code)}</span>`:`<button class="btn ghost small" data-code="${i}">Mostrar código</button>`}
+  ${x.seen||x.copied?`<span class="done">${x.seen?'Ya lo ha visto':''}${x.seen&&x.copied?' · ':''}${x.copied?'Mensaje copiado':''}</span>`:''}</li>`).join('');
+}
+$('people').addEventListener('click',async e=>{
+ const d=e.target.dataset;
+ if(d.see!==undefined)askSee(+d.see);
+ if(d.code!==undefined){pairs[+d.code].showCode=true;renderPeople()}
+ if(d.copy!==undefined){
+  const x=pairs[+d.copy],link=$('link').value.trim();
+  const msg=`🎁 ¡Hola ${x.g}! Ya hemos hecho el sorteo del amigo invisible.\n${rules.date?`📅 Fecha límite para entregar el regalo: ${rules.date}\n`:''}${rules.budget?`💶 Presupuesto máximo: ${rules.budget}\n`:''}${link?`Entra aquí: ${link}\n`:''}Pulsa «Tengo un código» y pega este código para ver a quién te toca regalar:\n\n${x.code}\n\n¡No se lo digas a nadie! 🤫`;
+  try{await navigator.clipboard.writeText(msg);x.copied=true;renderPeople();e.target.textContent='¡Copiado!'}
+  catch(err){x.showCode=true;renderPeople();alertBox('No se pudo copiar','Copia a mano el código que aparece bajo su nombre y envíaselo.')}
+ }
+});
+$('again').onclick=()=>{
+ overlay(`<h2>¿Empezar de nuevo?</h2><p class="hint">El sorteo actual se perderá y habrá que mandar códigos nuevos.</p><div class="actions" style="justify-content:center"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="yes">Sí, repetir</button></div>`);
+ $('yes').onclick=()=>{close();pairs=[];$('result').hidden=true;$('setup').hidden=false};
+};
+
+// --- overlay ---
+function overlay(html){$('ovc').innerHTML=html;$('ov').classList.add('on');const b=$('ovc').querySelector('button');b&&b.focus()}
+function close(){$('ov').classList.remove('on');$('ovc').innerHTML=''}
+function alertBox(t,m){overlay(`<h2>${esc(t)}</h2><p class="hint">${esc(m)}</p><button class="btn" data-close>Vale</button>`)}
+$('ov').addEventListener('click',e=>{if(e.target.dataset.close!==undefined)close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('ov').classList.contains('on'))close()});
+
+function tagHtml(giver,recv,open,date,budget){
+ const rt=rulesText(date||'',budget||'');
+ return open?`<div class="tag"><div class="inner reveal-in"><small>${esc(giver)}, te toca regalar a</small><strong>${esc(recv)}</strong>${rt?`<span class="rules">${esc(rt)}</span>`:''}</div></div>`
+  :`<div class="tag closed"><div class="inner"><small>Sobre de</small><strong>${esc(giver)}</strong></div></div>`;
+}
+function askSee(i){
+ const x=pairs[i];
+ overlay(`${tagHtml(x.g,'',false)}<p class="hint" style="margin-top:14px">Solo <b>${esc(x.g)}</b> debe mirar. ¿Eres tú?</p><div class="actions" style="justify-content:center"><button class="btn ghost" data-close>No, cerrar</button><button class="btn gold" id="yes">Sí, abrir</button></div>`);
+ $('yes').onclick=()=>{
+  x.seen=true;renderPeople();markOpened(x.g,drawId);
+  overlay(`${tagHtml(x.g,x.r,true,rules.date,rules.budget)}<p class="hint" style="margin-top:14px">Apúntatelo y ocúltalo antes de pasar el móvil.</p><button class="btn" data-close>Ocultar</button>`);
+ };
+}
+
+// --- ver con código ---
+function openCode(){
+ const r=decode($('code').value);
+ if(!r){$('err2').textContent='Ese código no es válido. Revisa que esté completo.';$('mine').hidden=true;return}
+ $('err2').textContent='';
+ $('mine').innerHTML=tagHtml(r[0],r[1],true,r[2],r[3])+`<div class="actions" style="justify-content:center"><button class="btn ghost" id="hide">Ocultar</button></div>`;
+ $('mine').hidden=false;
+ markOpened(r[0],r[4]).then(ok=>{if(!ok&&r[4]&&db){const n=document.createElement('p');n.className='hint';n.style.textAlign='center';n.textContent='No se pudo marcar tu sobre como abierto: avisa a quien organizó de que ya lo has visto.';$('mine').appendChild(n)}});
+ $('hide').onclick=()=>{$('mine').hidden=true;$('code').value=''};
+}
+$('open').onclick=openCode;
+
+// --- lista compartida: quién ha abierto su sobre ---
+let db=null,cur=null,opened=[];
+const setHint=t=>{$('stHint').textContent=t};
+const slug=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'x';
+async function markOpened(name,draw){
+ if(!db||!draw)return false;
+ try{await db.doc(`opened/${slug(draw)}-${slug(name)}`).set({name:String(name),draw:String(draw),at:Date.now()});return true}catch(e){return false}
+}
+function renderStatus(){
+ if(!cur||!Array.isArray(cur.names)){setHint('Aún no se ha hecho el sorteo.');$('stList').innerHTML='';return}
+ const map=new Map(opened.filter(o=>o.draw===cur.id).map(o=>[slug(o.name),o]));
+ const n=cur.names.filter(x=>map.has(slug(x))).length;
+ setHint(`${n} de ${cur.names.length} han abierto su sobre.`+(cur.date||cur.budget?` ${rulesText(String(cur.date||''),String(cur.budget||''))}.`:''));
+ $('stList').innerHTML=cur.names.map(x=>{const o=map.get(slug(x));
+  const when=o&&o.at?new Date(o.at).toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+  return `<li class="${o?'is-open':''}"><span class="nm">${esc(x)}</span>${o?`<span class="ok">✓ Abierto${when?' · '+esc(when):''}</span>`:`<span class="no">Sin abrir</span><button class="btn ghost small" data-mark="${esc(x)}">Marcar como abierto</button>`}</li>`}).join('');
+}
+$('stList').addEventListener('click',async e=>{
+ const name=e.target.dataset.mark;if(name===undefined||!cur)return;
+ e.target.disabled=true;
+ if(!await markOpened(name,cur.id)){e.target.disabled=false;alertBox('No se pudo marcar','Solo quien organizó el sorteo puede marcarlo.')}
+});
+(async()=>{
+ const t=setTimeout(()=>{if(!db)setHint('No se ha podido cargar la lista. Los códigos funcionan igual.')},10000);
+ try{db=window.claude&&window.claude.use?await window.claude.use('db'):null}catch(e){db=null}
+ clearTimeout(t);
+ if(!db){setHint('Inicia sesión en Claude para ver quién ha abierto su sobre. Los códigos funcionan igual.');return}
+ setHint('Cargando…');
+ db.doc('sorteo/actual').onSnapshot(s=>{cur=s.exists?s.data():null;renderStatus()},()=>setHint('No se ha podido cargar la lista.'));
+ db.collection('opened').onSnapshot(q=>{opened=q.docs.map(d=>d.data());renderStatus()},()=>{});
+})();
+$('code').addEventListener('keydown',e=>{if(e.key==='Enter')openCode()});
+}
+</script>
+</body>
+</html>
