@@ -212,7 +212,9 @@ function renderPeople(){
   <button class="btn ghost small" data-copy="${i}">Copiar mensaje</button>
   ${x.showCode?`<span class="code">${esc(x.code)}</span>`:`<button class="btn ghost small" data-code="${i}">Mostrar código</button>`}
   ${x.seen||x.copied?`<span class="done">${x.seen?'Ya lo ha visto':''}${x.seen&&x.copied?' · ':''}${x.copied?'Mensaje copiado':''}</span>`:''}</li>`).join('');
+ saveLocal();
 }
+function saveLocal(){store.set('ai-draw',pairs.length?JSON.stringify({drawId,rules,pairs:pairs.map(({g,code,seen,copied})=>({g,code,seen,copied}))}):'')}
 $('people').addEventListener('click',async e=>{
  const d=e.target.dataset;
  if(d.see!==undefined)askSee(+d.see);
@@ -225,9 +227,18 @@ $('people').addEventListener('click',async e=>{
  }
 });
 $('again').onclick=()=>{
- overlay(`<h2>¿Empezar de nuevo?</h2><p class="hint">El sorteo actual se perderá y habrá que mandar códigos nuevos.</p><div class="actions" style="justify-content:center"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="yes">Sí, repetir</button></div>`);
- $('yes').onclick=()=>{close();pairs=[];$('result').hidden=true;$('setup').hidden=false};
+ overlay(`<h2>¿Empezar de nuevo?</h2><p class="hint">Se hará un sorteo nuevo: los códigos que ya hayas mandado dejarán de servir y habrá que mandar los nuevos.</p><div class="actions" style="justify-content:center"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="yes">Sí, repetir</button></div>`);
+ $('yes').onclick=()=>{close();pairs=[];saveLocal();$('result').hidden=true;$('setup').hidden=false};
 };
+// Recuperar el sorteo guardado en este dispositivo al volver a entrar
+try{
+ const sv=JSON.parse(store.get('ai-draw')||'null');
+ if(sv&&Array.isArray(sv.pairs)){
+  const ps=sv.pairs.map(x=>{const d=decode(String(x.code||''));return d?{g:d[0],r:d[1],code:x.code,seen:!!x.seen,copied:!!x.copied}:null}).filter(Boolean);
+  if(ps.length){pairs=ps;drawId=String(sv.drawId||'');rules={date:String(sv.rules&&sv.rules.date||''),budget:String(sv.rules&&sv.rules.budget||'')};
+   $('rulesline').textContent=rulesText(rules.date,rules.budget);$('setup').hidden=true;$('result').hidden=false;renderPeople()}
+ }
+}catch(e){}
 
 // --- overlay ---
 function overlay(html){$('ovc').innerHTML=html;$('ov').classList.add('on');const b=$('ovc').querySelector('button');b&&b.focus()}
