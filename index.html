@@ -275,7 +275,7 @@ $('open').onclick=openCode;
 
 // --- lista compartida: quién ha abierto su sobre (keyvalue.immanuel.co) ---
 const KV='https://keyvalue.immanuel.co/api/KeyVal/',APP='5tzgd3ku';
-let cur=null,opened=new Map(),busy=false,again=false;
+let cur=null,opened=new Map(),busy=false,again=false,resaved=false;
 const setHint=t=>{$('stHint').textContent=t};
 const slug=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'x';
 function toB32(str){let bits='',out='';for(const b of new TextEncoder().encode(str))bits+=b.toString(2).padStart(8,'0');while(bits.length%5)bits+='0';for(let i=0;i<bits.length;i+=5)out+=A[parseInt(bits.slice(i,i+5),2)];return out}
@@ -299,6 +299,10 @@ async function refresh(){
   if(v){try{d=JSON.parse(fromB32(v))}catch(e){d=null}}
   const prev=cur&&cur.id;
   cur=d&&Array.isArray(d.names)&&d.id?d:null;
+  if(isOrg&&!resaved&&pairs.length&&drawId&&(!cur||cur.id!==drawId)){
+   // El sorteo de este dispositivo no está en la lista compartida: volver a subirlo
+   resaved=true;busy=false;await saveDraw({id:drawId,names:pairs.map(x=>x.g),date:rules.date,budget:rules.budget});return;
+  }
   if(!cur||cur.id!==prev)opened=new Map();
   let failed=false;
   if(cur)for(const n of cur.names){
