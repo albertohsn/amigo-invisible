@@ -264,13 +264,14 @@ $('open').onclick=openCode;
 
 // --- lista compartida: quién ha abierto su sobre (keyvalue.immanuel.co) ---
 const KV='https://keyvalue.immanuel.co/api/KeyVal/',APP='5tzgd3ku';
-let cur=null,opened=new Map(),busy=false;
+let cur=null,opened=new Map(),busy=false,again=false;
 const setHint=t=>{$('stHint').textContent=t};
 const slug=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'x';
 function toB32(str){let bits='',out='';for(const b of new TextEncoder().encode(str))bits+=b.toString(2).padStart(8,'0');while(bits.length%5)bits+='0';for(let i=0;i<bits.length;i+=5)out+=A[parseInt(bits.slice(i,i+5),2)];return out}
 function fromB32(s){let bits='';for(const ch of s){const v=A.indexOf(ch);if(v<0)throw 0;bits+=v.toString(2).padStart(5,'0')}const b=[];for(let i=0;i+8<=bits.length;i+=8)b.push(parseInt(bits.slice(i,i+8),2));return new TextDecoder().decode(new Uint8Array(b))}
 async function kvGet(k){const r=await fetch(`${KV}GetValue/${APP}/${k}`,{cache:'no-store'});if(!r.ok)throw 0;const v=await r.json();return typeof v==='string'?v:''}
 async function kvSet(k,v){const r=await fetch(`${KV}UpdateValue/${APP}/${k}/${v}`,{method:'POST'});if(!r.ok)throw 0}
+async function kvRetry(k){for(let i=0;;i++){try{return await kvGet(k)}catch(e){if(i>=3)throw e;await new Promise(r=>setTimeout(r,700*(i+1)))}}}
 const openKey=(draw,name)=>`o-${slug(draw)}-${slug(name)}`;
 async function saveDraw(d){
  try{await kvSet('sorteo',toB32(JSON.stringify(d)));refresh()}
@@ -281,15 +282,22 @@ async function markOpened(name,draw){
  try{await kvSet(openKey(draw,name),String(Date.now()));refresh();return true}catch(e){return false}
 }
 async function refresh(){
- if(busy)return;busy=true;
+ if(busy){again=true;return}busy=true;
  try{
-  const v=await kvGet('sorteo');let d=null;
+  const v=await kvRetry('sorteo');let d=null;
   if(v){try{d=JSON.parse(fromB32(v))}catch(e){d=null}}
+  const prev=cur&&cur.id;
   cur=d&&Array.isArray(d.names)&&d.id?d:null;
-  if(cur){const vals=await Promise.all(cur.names.map(n=>kvGet(openKey(cur.id,n)).catch(()=>'')));opened=new Map(cur.names.map((n,i)=>[n,+vals[i]||0]))}
+  if(!cur||cur.id!==prev)opened=new Map();
+  let failed=false;
+  if(cur)for(const n of cur.names){
+   try{const at=+(await kvRetry(openKey(cur.id,n)))||0;if(at||!opened.get(n))opened.set(n,at)}catch(e){failed=true}
+  }
   renderStatus();
+  if(failed){$('stHint').textContent+=' Actualizando…';setTimeout(refresh,5000)}
  }catch(e){setHint('No se ha podido cargar la lista ahora mismo. Los códigos funcionan igual.')}
  busy=false;
+ if(again){again=false;refresh()}
 }
 function renderStatus(){
  if(!cur){setHint('Aún no se ha hecho el sorteo.');$('stList').innerHTML='';return}
